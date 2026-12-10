@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Environment variables (preserve template)
+.env
+.env.*
+!.env.example
+
+# Prisma & backups
+/generated/prisma
+*.sql
+*.sql.gz
+*.dump
+*.bak
+!prisma/migrations/*/migration.sql
+
+# Logs
+*.log

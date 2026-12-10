@@ -1,0 +1,623 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  BRANCH_ADMIN
+  TEAM_LEADER
+  EMPLOYEE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  FOLLOW_UP
+  CONVERTED
+  LOST
+}
+
+enum LeadPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum LeadSource {
+  WEBSITE
+  FACEBOOK
+  INSTAGRAM
+  GOOGLE_ADS
+  REFERRAL
+  WALK_IN
+  COLD_CALLING
+  OTHER
+}
+
+enum LeadActivityType {
+  LEAD_CREATED
+  LEAD_UPDATED
+  LEAD_ASSIGNED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  NOTE_ADDED
+  CALL_LOGGED
+}
+
+enum CallDirection {
+  INCOMING
+  OUTGOING
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  ANSWERED
+  COMPLETED
+  MISSED
+  BUSY
+  REJECTED
+  FAILED
+}
+
+enum CallOutcome {
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK_REQUESTED
+  NO_RESPONSE
+  WRONG_NUMBER
+  CONVERTED
+  FOLLOW_UP_REQUIRED
+  OTHER
+}
+
+enum CallSource {
+  MANUAL
+  TELEPHONY_PROVIDER
+}
+
+enum CallbackStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+enum TaskType {
+  GENERAL
+  LEAD_FOLLOW_UP
+  DOCUMENT_COLLECTION
+  CUSTOMER_MEETING
+  INTERNAL_TASK
+  OTHER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  LEAD_ASSIGNED
+  LEAD_REASSIGNED
+  TASK_ASSIGNED
+  TASK_DUE
+  TASK_OVERDUE
+  CALLBACK_REMINDER
+  CALLBACK_OVERDUE
+  CALL_LOGGED
+  SYSTEM_ALERT
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  READ
+}
+
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ReportType {
+  SUMMARY
+  LEADS
+  CALLS
+  EMPLOYEES
+  BRANCHES
+  FOLLOWUPS
+}
+
+enum TelephonyRoutingStrategy {
+  LEAD_OWNER_FIRST
+  EXTENSION_DIRECT
+  ROUND_ROBIN
+}
+
+model Organization {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(150)
+  code      String   @unique @db.VarChar(50)
+  email     String?  @db.VarChar(255)
+  phone     String?  @db.VarChar(30)
+  address   String?  @db.Text
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  branches      Branch[]
+  teams         Team[]
+  users         User[]
+  leads         Lead[]
+  callLogs      CallLog[]
+  callFollowUps CallFollowUp[]
+  tasks         Task[]
+  notifications Notification[]
+  scheduledReports ScheduledReport[]
+  telephonyConfig TelephonyConfig?
+
+  @@index([name], map: "idx_organizations_name")
+  @@index([isActive], map: "idx_organizations_is_active")
+  @@map("organizations")
+}
+
+model Branch {
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(150)
+  code           String   @db.VarChar(50)
+  email          String?  @db.VarChar(255)
+  phone          String?  @db.VarChar(30)
+  address        String?  @db.Text
+  organizationId Int      @map("organization_id")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  teams         Team[]
+  users         User[]
+  leads         Lead[]
+  callLogs      CallLog[]
+  callFollowUps CallFollowUp[]
+  tasks         Task[]
+  notifications Notification[]
+  scheduledReports ScheduledReport[]
+
+  @@unique([organizationId, code], map: "uq_branches_org_code")
+  @@unique([id, organizationId], map: "uq_branches_id_org")
+  @@index([organizationId], map: "idx_branches_organization_id")
+  @@index([name], map: "idx_branches_name")
+  @@index([isActive], map: "idx_branches_is_active")
+  @@map("branches")
+}
+
+model Team {
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(150)
+  code           String   @db.VarChar(50)
+  branchId       Int      @map("branch_id")
+  organizationId Int      @map("organization_id")
+  teamLeaderId   Int?     @map("team_leader_id")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch        Branch         @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  teamLeader    User?          @relation("TeamLeader", fields: [teamLeaderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  members       User[]         @relation("TeamMembers")
+  leads         Lead[]
+  callLogs      CallLog[]
+  callFollowUps CallFollowUp[]
+  tasks         Task[]
+
+  @@unique([branchId, code], map: "uq_teams_branch_code")
+  @@index([organizationId], map: "idx_teams_organization_id")
+  @@index([branchId], map: "idx_teams_branch_id")
+  @@index([teamLeaderId], map: "idx_teams_team_leader_id")
+  @@index([name], map: "idx_teams_name")
+  @@index([isActive], map: "idx_teams_is_active")
+  @@map("teams")
+}
+
+model User {
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(100)
+  email          String   @unique @db.VarChar(255)
+  password       String   @db.VarChar(255)
+  role           Role     @default(EMPLOYEE)
+  organizationId Int?     @map("organization_id")
+  branchId       Int?     @map("branch_id")
+  teamId         Int?     @map("team_id")
+  extension      String?  @db.VarChar(20)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization           Organization?           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch                 Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  team                   Team?                   @relation("TeamMembers", fields: [teamId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ledTeams               Team[]                  @relation("TeamLeader")
+  assignedLeads          Lead[]                  @relation("LeadAssignee")
+  createdLeads           Lead[]                  @relation("LeadCreator")
+  leadActivities         LeadActivity[]          @relation("LeadActivityActor")
+  previousAssignments    LeadAssignmentHistory[] @relation("LeadPrevAssignee")
+  newAssignments         LeadAssignmentHistory[] @relation("LeadNewAssignee")
+  performedAssignments   LeadAssignmentHistory[] @relation("LeadAssigner")
+  handledCalls           CallLog[]               @relation("CallEmployee")
+  createdCalls           CallLog[]               @relation("CallCreator")
+  transferredFromCalls   CallLog[]               @relation("CallTransferredFrom")
+  transferredToCalls     CallLog[]               @relation("CallTransferredTo")
+  assignedFollowUps      CallFollowUp[]          @relation("FollowUpAssignee")
+  createdFollowUps       CallFollowUp[]          @relation("FollowUpCreator")
+  assignedTasks          Task[]                  @relation("TaskAssignee")
+  createdTasks           Task[]                  @relation("TaskCreator")
+  notifications          Notification[]          @relation("NotificationRecipient")
+  notificationPreference NotificationPreference?
+  createdScheduledReports ScheduledReport[]        @relation("ScheduledReportCreator")
+
+  @@unique([organizationId, extension], map: "uq_users_org_extension")
+  @@index([role], map: "idx_users_role")
+  @@index([organizationId], map: "idx_users_organization_id")
+  @@index([branchId], map: "idx_users_branch_id")
+  @@index([teamId], map: "idx_users_team_id")
+  @@index([organizationId, branchId, teamId], map: "idx_users_org_branch_team")
+  @@index([isActive], map: "idx_users_is_active")
+  @@map("users")
+}
+
+model Lead {
+  id             Int          @id @default(autoincrement())
+  leadNumber     String       @unique @map("lead_number") @db.VarChar(50)
+  firstName      String       @map("first_name") @db.VarChar(100)
+  lastName       String       @map("last_name") @db.VarChar(100)
+  email          String?      @db.VarChar(255)
+  phone          String       @db.VarChar(30)
+  alternatePhone String?      @map("alternate_phone") @db.VarChar(30)
+  companyName    String?      @map("company_name") @db.VarChar(150)
+  address        String?      @db.Text
+  city           String?      @db.VarChar(100)
+  state          String?      @db.VarChar(100)
+  pincode        String?      @db.VarChar(20)
+  source         LeadSource   @default(OTHER)
+  status         LeadStatus   @default(NEW)
+  priority       LeadPriority @default(MEDIUM)
+  estimatedValue Decimal?     @map("estimated_value") @db.Decimal(12, 2)
+  description    String?      @db.Text
+  organizationId Int          @map("organization_id")
+  branchId       Int          @map("branch_id")
+  teamId         Int?         @map("team_id")
+  assignedToId   Int?         @map("assigned_to_id")
+  createdById    Int          @map("created_by_id")
+  isArchived     Boolean      @default(false) @map("is_archived")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization      Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch            Branch                  @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  team              Team?                   @relation(fields: [teamId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  assignedTo        User?                   @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdBy         User                    @relation("LeadCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  activities        LeadActivity[]
+  assignmentHistory LeadAssignmentHistory[]
+  callLogs          CallLog[]
+  callFollowUps     CallFollowUp[]
+  tasks             Task[]
+
+  @@index([organizationId], map: "idx_leads_organization_id")
+  @@index([branchId], map: "idx_leads_branch_id")
+  @@index([teamId], map: "idx_leads_team_id")
+  @@index([assignedToId], map: "idx_leads_assigned_to_id")
+  @@index([createdById], map: "idx_leads_created_by_id")
+  @@index([status], map: "idx_leads_status")
+  @@index([priority], map: "idx_leads_priority")
+  @@index([source], map: "idx_leads_source")
+  @@index([phone], map: "idx_leads_phone")
+  @@index([email], map: "idx_leads_email")
+  @@index([isArchived], map: "idx_leads_is_archived")
+  @@index([createdAt], map: "idx_leads_created_at")
+  @@index([organizationId, branchId, status, isArchived], map: "idx_leads_scope_status")
+  @@map("leads")
+}
+
+model LeadActivity {
+  id            Int              @id @default(autoincrement())
+  leadId        Int              @map("lead_id")
+  userId        Int              @map("user_id")
+  activityType  LeadActivityType @map("activity_type")
+  description   String           @db.Text
+  previousValue String?          @map("previous_value") @db.Text
+  newValue      String?          @map("new_value") @db.Text
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user User @relation("LeadActivityActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([leadId, createdAt], map: "idx_lead_activities_lead_created")
+  @@index([userId], map: "idx_lead_activities_user_id")
+  @@index([activityType], map: "idx_lead_activities_type")
+  @@map("lead_activities")
+}
+
+model LeadAssignmentHistory {
+  id                   Int      @id @default(autoincrement())
+  leadId               Int      @map("lead_id")
+  previousAssignedToId Int?     @map("previous_assigned_to_id")
+  newAssignedToId      Int?     @map("new_assigned_to_id")
+  assignedById         Int      @map("assigned_by_id")
+  reason               String?  @db.VarChar(500)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  lead               Lead  @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  previousAssignedTo User? @relation("LeadPrevAssignee", fields: [previousAssignedToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  newAssignedTo      User? @relation("LeadNewAssignee", fields: [newAssignedToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  assignedBy         User  @relation("LeadAssigner", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([leadId, createdAt], map: "idx_lead_assign_hist_lead_created")
+  @@index([newAssignedToId], map: "idx_lead_assign_hist_new_user")
+  @@index([assignedById], map: "idx_lead_assign_hist_assigner")
+  @@map("lead_assignment_history")
+}
+
+model CallLog {
+  id              Int           @id @default(autoincrement())
+  callNumber      String        @unique @map("call_number") @db.VarChar(50)
+  direction       CallDirection
+  status          CallStatus    @default(COMPLETED)
+  outcome         CallOutcome?
+  phoneNumber     String        @map("phone_number") @db.VarChar(30)
+  startedAt       DateTime      @map("started_at")
+  endedAt         DateTime?     @map("ended_at")
+  durationSeconds Int?          @map("duration_seconds")
+  notes           String?       @db.Text
+  organizationId  Int           @map("organization_id")
+  branchId        Int           @map("branch_id")
+  teamId          Int?          @map("team_id")
+  employeeId      Int           @map("employee_id")
+  leadId          Int?          @map("lead_id")
+  createdById     Int           @map("created_by_id")
+  source          CallSource    @default(MANUAL)
+  providerName      String?       @map("provider_name") @db.VarChar(50)
+  providerCallId    String?       @unique @map("provider_call_id") @db.VarChar(120)
+  virtualNumber     String?       @map("virtual_number") @db.VarChar(30)
+  recordingUrl      String?       @map("recording_url") @db.VarChar(500)
+  transferredFromId Int?          @map("transferred_from_id")
+  transferredToId   Int?          @map("transferred_to_id")
+  transferredAt     DateTime?     @map("transferred_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch          Branch         @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  team            Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  employee        User           @relation("CallEmployee", fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy       User           @relation("CallCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  transferredFrom User?          @relation("CallTransferredFrom", fields: [transferredFromId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  transferredTo   User?          @relation("CallTransferredTo", fields: [transferredToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  lead            Lead?          @relation(fields: [leadId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  followUps       CallFollowUp[]
+
+  @@index([organizationId], map: "idx_call_logs_organization_id")
+  @@index([branchId], map: "idx_call_logs_branch_id")
+  @@index([teamId], map: "idx_call_logs_team_id")
+  @@index([employeeId], map: "idx_call_logs_employee_id")
+  @@index([leadId], map: "idx_call_logs_lead_id")
+  @@index([direction], map: "idx_call_logs_direction")
+  @@index([status], map: "idx_call_logs_status")
+  @@index([outcome], map: "idx_call_logs_outcome")
+  @@index([startedAt], map: "idx_call_logs_started_at")
+  @@index([providerCallId], map: "idx_call_logs_provider_call_id")
+  @@index([virtualNumber], map: "idx_call_logs_virtual_number")
+  @@map("call_logs")
+}
+
+model CallFollowUp {
+  id             Int            @id @default(autoincrement())
+  callId         Int?           @map("call_id")
+  leadId         Int            @map("lead_id")
+  assignedToId   Int            @map("assigned_to_id")
+  createdById    Int            @map("created_by_id")
+  organizationId Int            @map("organization_id")
+  branchId       Int            @map("branch_id")
+  teamId         Int?           @map("team_id")
+  scheduledAt    DateTime       @map("scheduled_at")
+  status         CallbackStatus @default(PENDING)
+  notes          String?        @db.Text
+  completedAt    DateTime?      @map("completed_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  call         CallLog?     @relation(fields: [callId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  assignedTo   User         @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy    User         @relation("FollowUpCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch       Branch       @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  team         Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([assignedToId], map: "idx_call_follow_ups_assigned_to_id")
+  @@index([leadId], map: "idx_call_follow_ups_lead_id")
+  @@index([branchId], map: "idx_call_follow_ups_branch_id")
+  @@index([organizationId], map: "idx_call_follow_ups_organization_id")
+  @@index([scheduledAt], map: "idx_call_follow_ups_scheduled_at")
+  @@index([status], map: "idx_call_follow_ups_status")
+  @@map("call_follow_ups")
+}
+
+model Task {
+  id             Int          @id @default(autoincrement())
+  title          String       @db.VarChar(200)
+  description    String?      @db.Text
+  taskType       TaskType     @default(GENERAL) @map("task_type")
+  priority       TaskPriority @default(MEDIUM)
+  status         TaskStatus   @default(PENDING)
+  dueAt          DateTime     @map("due_at")
+  completedAt    DateTime?    @map("completed_at")
+  organizationId Int          @map("organization_id")
+  branchId       Int          @map("branch_id")
+  teamId         Int?         @map("team_id")
+  leadId         Int?         @map("lead_id")
+  assignedToId   Int          @map("assigned_to_id")
+  createdById    Int          @map("created_by_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch       Branch       @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  team         Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  lead         Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  assignedTo   User         @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy    User         @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([organizationId], map: "idx_tasks_organization_id")
+  @@index([branchId], map: "idx_tasks_branch_id")
+  @@index([teamId], map: "idx_tasks_team_id")
+  @@index([leadId], map: "idx_tasks_lead_id")
+  @@index([assignedToId], map: "idx_tasks_assigned_to_id")
+  @@index([createdById], map: "idx_tasks_created_by_id")
+  @@index([status], map: "idx_tasks_status")
+  @@index([priority], map: "idx_tasks_priority")
+  @@index([taskType], map: "idx_tasks_task_type")
+  @@index([dueAt], map: "idx_tasks_due_at")
+  @@index([assignedToId, status, dueAt], map: "idx_tasks_assignee_status_due")
+  @@map("tasks")
+}
+
+model Notification {
+  id                Int              @id @default(autoincrement())
+  recipientId       Int              @map("recipient_id")
+  organizationId    Int              @map("organization_id")
+  branchId          Int?             @map("branch_id")
+  type              NotificationType
+  title             String           @db.VarChar(200)
+  message           String           @db.Text
+  relatedEntityType String?          @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   Int?             @map("related_entity_id")
+  actionUrl         String?          @map("action_url") @db.VarChar(255)
+  dedupeKey         String?          @unique @map("dedupe_key") @db.VarChar(180)
+  isRead            Boolean          @default(false) @map("is_read")
+  readAt            DateTime?        @map("read_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  recipient    User                   @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch       Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  deliveries   NotificationDelivery[]
+
+  @@index([recipientId], map: "idx_notifications_recipient_id")
+  @@index([isRead], map: "idx_notifications_is_read")
+  @@index([type], map: "idx_notifications_type")
+  @@index([createdAt], map: "idx_notifications_created_at")
+  @@index([organizationId], map: "idx_notifications_organization_id")
+  @@index([branchId], map: "idx_notifications_branch_id")
+  @@index([recipientId, isRead, createdAt], map: "idx_notifications_recipient_read_created")
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id            Int                 @id @default(autoincrement())
+  notificationId Int                @map("notification_id")
+  channel       NotificationChannel
+  status        NotificationStatus  @default(PENDING)
+  attempts      Int                 @default(0)
+  lastAttemptAt DateTime?           @map("last_attempt_at")
+  sentAt        DateTime?           @map("sent_at")
+  errorMessage  String?             @map("error_message") @db.Text
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([notificationId, channel], map: "uq_notification_deliveries_notif_channel")
+  @@index([channel, status], map: "idx_notification_deliveries_channel_status")
+  @@index([createdAt], map: "idx_notification_deliveries_created_at")
+  @@map("notification_deliveries")
+}
+
+model NotificationPreference {
+  id                       Int      @id @default(autoincrement())
+  userId                   Int      @unique @map("user_id")
+  inAppEnabled             Boolean  @default(true) @map("in_app_enabled")
+  emailEnabled             Boolean  @default(false) @map("email_enabled")
+  taskRemindersEnabled     Boolean  @default(true) @map("task_reminders_enabled")
+  callbackRemindersEnabled Boolean  @default(true) @map("callback_reminders_enabled")
+  leadAssignmentEnabled    Boolean  @default(true) @map("lead_assignment_enabled")
+  dailySummaryEnabled      Boolean  @default(false) @map("daily_summary_enabled")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model ScheduledReport {
+  id               Int             @id @default(autoincrement())
+  name             String          @db.VarChar(150)
+  reportType       ReportType      @map("report_type")
+  frequency        ReportFrequency
+  organizationId   Int?            @map("organization_id")
+  branchId         Int?            @map("branch_id")
+  createdById      Int             @map("created_by_id")
+  recipientUserIds Json            @map("recipient_user_ids")
+  recipientEmails  Json            @map("recipient_emails")
+  isEnabled        Boolean         @default(true) @map("is_enabled")
+  lastRunAt        DateTime?       @map("last_run_at")
+  nextRunAt        DateTime        @map("next_run_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch       Branch?       @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy    User          @relation("ScheduledReportCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([organizationId], map: "idx_scheduled_reports_organization_id")
+  @@index([branchId], map: "idx_scheduled_reports_branch_id")
+  @@index([createdById], map: "idx_scheduled_reports_created_by_id")
+  @@index([isEnabled, nextRunAt], map: "idx_scheduled_reports_due")
+  @@map("scheduled_reports")
+}
+
+model TelephonyConfig {
+  id                     Int                      @id @default(autoincrement())
+  organizationId         Int                      @unique @map("organization_id")
+  provider               String                   @default("twilio") @db.VarChar(40)
+  primaryVirtualNumber   String                   @map("primary_virtual_number") @db.VarChar(30)
+  secondaryVirtualNumber String?                  @map("secondary_virtual_number") @db.VarChar(30)
+  routingStrategy        TelephonyRoutingStrategy @default(LEAD_OWNER_FIRST) @map("routing_strategy")
+  recordingEnabled       Boolean                  @default(true) @map("recording_enabled")
+  autoDispositionEnabled Boolean                  @default(true) @map("auto_disposition_enabled")
+  defaultCallbackMinutes Int                      @default(60) @map("default_callback_minutes")
+  isActive               Boolean                  @default(true) @map("is_active")
+  createdAt              DateTime                 @default(now()) @map("created_at")
+  updatedAt              DateTime                 @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([primaryVirtualNumber], map: "idx_telephony_primary_virtual_num")
+  @@index([secondaryVirtualNumber], map: "idx_telephony_secondary_virtual_num")
+  @@map("telephony_configs")
+}
