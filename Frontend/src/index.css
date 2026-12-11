@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&family=Raleway:ital,wght@0,100..900;1,100..900&family=Yarndings+20+Charted&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap');
 
 :root {
   --mc-bg: #f4f6fa;
@@ -17,7 +17,7 @@
   --mc-warning-bg: #fffbeb;
   --mc-warning-text: #b45309;
   --mc-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-  --mc-font-sans: "Yarndings 20 Charted", system-ui;
+  --mc-font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
 }
 
 *,
