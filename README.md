@@ -1,16 +1,106 @@
-# React + Vite
+# MY CONNECT — Enterprise Telecalling ERP & CRM
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**MY CONNECT** is a full-stack, multi-tenant telecalling ERP and CRM platform designed for organizations operating across multiple branches, teams, and telecalling agents. It provides role-isolated workspaces, lead lifecycle management, call logging & telephony routing, callback/task tracking, notifications, and analytics with exportable reports.
 
-Currently, two official plugins are available:
+**Live Frontend:** https://myconnect-five.vercel.app
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## System Design & Architecture
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```
+┌─────────────────────────┐       HTTPS + Credentials       ┌──────────────────────────────┐
+│   Frontend (Vercel)     │  ─────────────────────────────► │   Backend API (Render)       │
+│   React 19 + Vite       │                                 │   Node.js + Express 5        │
+│   React Router 7        │ ◄─────────────────────────────  │   JWT (HttpOnly) + CSRF      │
+└─────────────────────────┘        JSON / CSV / PDF         └──────────────┬───────────────┘
+                                                                           │ Prisma 7
+                                                                           │ (@prisma/adapter-mariadb)
+                                                                           ▼
+                                                            ┌──────────────────────────────┐
+                                                            │   Database (TiDB Cloud)      │
+                                                            │   MySQL-compatible SQL       │
+                                                            └──────────────────────────────┘
+```
 
-## Expanding the ESLint configuration
+### Key Architectural Decisions
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. **Hierarchical Multi-Tenant RBAC**
+   - Four verified roles: `SUPER_ADMIN`, `BRANCH_ADMIN`, `TEAM_LEADER`, and `EMPLOYEE`.
+   - Every query and mutation is scoped server-side to the authenticated user's `organizationId`, `branchId`, and `teamId` via Express middleware and Prisma constraints.
+   - Composite foreign keys (`(branch_id, organization_id)`) in [schema.prisma](Backend/prisma/migrations/schema.prisma) enforce cross-branch data isolation at the database level.
+
+2. **Session Security & API Contract**
+   - Authentication uses `HttpOnly` JWT cookies (`jsonwebtoken`) paired with double-submit CSRF tokens (`mc_csrf`) for state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`).
+   - Passwords are hashed with `bcryptjs` (cost factor 12).
+   - Express 5 backend is hardened with `helmet`, strict `cors` origin allowlisting, and `express-rate-limit`.
+
+3. **Core Functional Modules**
+   - **Organization & Governance:** Organizations, Branches, Teams, and Employee provisioning with telephony extensions.
+   - **CRM & Pipeline:** Lead directory, CSV bulk import (`multer`), visual Kanban pipeline, assignment history, and activity audit trail.
+   - **Calling & Telephony:** Manual & provider-backed (`twilio`) call logging, virtual number routing (`LEAD_OWNER_FIRST`, `EXTENSION_DIRECT`, `ROUND_ROBIN`), call details, and scheduled callbacks.
+   - **Productivity & Notifications:** Follow-up hub, role-scoped task management, in-app notification bell with polling, and email/in-app notification preferences (`nodemailer`).
+   - **Analytics & Reporting:** Role-scoped 30-day KPIs and trends (Leads, Calls, Branches, Teams, Employees, Follow-ups) with Excel (`exceljs`), PDF (`pdfkit`), and scheduled report support.
+
+4. **Frontend UI Architecture**
+   - Collapsible left sidebar grouped by **Overview**, **Organization**, **CRM**, **Calling**, **Productivity**, and **Analytics**, paired with a compact sticky header (breadcrumbs, `⌘K` module search, notifications, and profile menu).
+   - Shared reusable primitives for tables (`DataTable`), pagination, modals, badges, KPI cards, and SVG/bar charts (`AnalyticsChart`).
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, React Router DOM 7, Vite 8, Custom CSS Design System (Inter), ESLint 10 |
+| **Backend** | Node.js, Express 5, Prisma 7 (`@prisma/adapter-mariadb`), JWT, `bcryptjs`, `helmet`, `cors`, `express-rate-limit` |
+| **Utilities** | `multer` (CSV upload), `exceljs` (XLSX export), `pdfkit` (PDF export), `nodemailer` (Email) |
+| **Database** | TiDB (MySQL-compatible) |
+| **Hosting** | Vercel (Frontend), Render (Backend), TiDB Cloud (Database) |
+
+---
+
+## Repository Structure
+
+```text
+MyConnect/
+├── Backend/
+│   ├── config/          # Database connection (Prisma + MariaDB adapter)
+│   ├── controllers/     # Route handlers for auth, org, CRM, calling, tasks, analytics
+│   ├── middleware/      # JWT auth, RBAC guards, error handling
+│   ├── prisma/          # Prisma schema and SQL migrations
+│   ├── routes/          # Express API route definitions (/api/*)
+│   ├── scripts/         # Super Admin bootstrap script (createSuperAdmin.js)
+│   ├── services/        # Analytics, reports, notifications, telephony services
+│   └── utils/           # Helpers (hashing, CSV parser, exporters, tokens)
+├── Frontend/
+│   ├── src/
+│   │   ├── components/  # AppLayout, DashboardShell, DataTable, Modal, Charts, Icons
+│   │   ├── context/     # AuthContext, ToastContext
+│   │   ├── pages/       # Dashboards, Admin, CRM, Calling, Tasks, Analytics, Reports
+│   │   └── services/    # Typed API client wrappers (/api/*)
+│   ├── vercel.json      # SPA rewrite rules
+│   └── vite.config.js   # Dev proxy (/api -> http://localhost:5000)
+└── PRODUCTION_DEPLOYMENT.md
+```
+
+---
+
+## Local Development
+
+1. **Backend** (runs on `http://localhost:5000`):
+   ```bash
+   cd Backend
+   npm install
+   npm run dev
+   ```
+   Configure `Backend/.env` using `Backend/.env.example` (`DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL=http://localhost:5173`).
+
+2. **Frontend** (runs on `http://localhost:5173` with `/api` proxied to `:5000`):
+   ```bash
+   cd Frontend
+   npm install
+   npm run dev
+   ```
+
+For production deployment steps (Render + Vercel + TiDB), see [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md).

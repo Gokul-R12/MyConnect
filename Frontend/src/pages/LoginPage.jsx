@@ -163,6 +163,28 @@ export default function LoginPage() {
                         </button>
                     </form>
 
+                    <div className="mc-demo-box">
+                        <div className="mc-demo-box-header">
+                            <span>Demo Super Admin Access</span>
+                            <button
+                                type="button"
+                                className="mc-demo-fill-btn"
+                                onClick={() => {
+                                    setEmail("superadmin@myconnect.test");
+                                    setPassword("Test@12345");
+                                    if (error) setError("");
+                                }}
+                                disabled={submitting}
+                            >
+                                Fill credentials
+                            </button>
+                        </div>
+                        <div className="mc-demo-creds">
+                            <span>Email: <code>superadmin@myconnect.test</code></span>
+                            <span>Password: <code>Test@12345</code></span>
+                        </div>
+                    </div>
+
                     <p className="mc-login-footer">
                         Need access? Contact your Branch Administrator or Super Admin. Self-service
                         registration is disabled.
