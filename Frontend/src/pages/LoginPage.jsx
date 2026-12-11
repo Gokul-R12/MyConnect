@@ -87,7 +87,7 @@ export default function LoginPage() {
             <main className="mc-login-form-panel">
                 <div className="mc-login-card">
                     <div className="mc-login-header">
-                        <span className="mc-pill">Phase 1 · Authentication</span>
+                        <span className="mc-pill">Enterprise Workspace</span>
                         <h2>Sign in to MY CONNECT</h2>
                         <p>Enter your assigned corporate credentials to continue.</p>
                     </div>

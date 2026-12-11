@@ -7,6 +7,7 @@ import {
     markAllNotificationsRead,
     markNotificationRead,
 } from "../../services/notificationService";
+import { IconBell } from "../common/Icons";
 import NotificationDropdown from "./NotificationDropdown";
 
 const POLL_INTERVAL_MS = 30000;
@@ -133,7 +134,7 @@ export default function NotificationBell() {
                 aria-label={`Notifications (${unreadCount} unread)`}
                 aria-expanded={open}
             >
-                <span aria-hidden="true">🔔</span>
+                <IconBell size={17} />
                 {unreadCount > 0 && (
                     <span className="mc-notif-count-badge">
                         {unreadCount > 99 ? "99+" : unreadCount}
