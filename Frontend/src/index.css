@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&family=Raleway:ital,wght@0,100..900;1,100..900&family=Yarndings+20+Charted&display=swap');
+
 :root {
   --mc-bg: #f4f6fa;
   --mc-surface: #ffffff;
@@ -15,7 +17,7 @@
   --mc-warning-bg: #fffbeb;
   --mc-warning-text: #b45309;
   --mc-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-  --mc-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mc-font-sans: "Yarndings 20 Charted", system-ui;
 }
 
 *,
